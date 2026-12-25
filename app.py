@@ -8,7 +8,7 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 import sqlite3
 
 from flask import Flask, g, jsonify, request
-
+from werkzeug.security import generate_password_hash
 DATABASE = "recipes.db"
 
 app = Flask(__name__)
@@ -43,6 +43,43 @@ def recipe_to_dict(row):
 def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
+@app.post("/register")
+def register():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username")
+    email = data.get("email")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not username.strip():
+        return jsonify({"error": "username is required"}), 400
+    if not isinstance(email, str) or not email.strip():
+        return jsonify({"error": "email is required"}), 400
+    if not isinstance(password, str) or not password:
+        return jsonify({"error": "password is required"}), 400
+
+    password_hash = generate_password_hash(password)
+    db = get_db()
+
+    try:
+        cur = db.execute(
+            """
+            INSERT INTO users (username, email, password_hash)
+            VALUES (?, ?, ?)
+            """,
+            (username.strip(), email.strip(), password_hash),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "username or email already exists"}), 409
+
+    return jsonify(
+        {
+            "id": cur.lastrowid,
+            "username": username.strip(),
+            "email": email.strip(),
+        }
+    ), 201
 
 @app.get("/recipes")
 def list_recipes():
