@@ -87,6 +87,9 @@ def login():
     username = data.get("username")
     password = data.get("password")
 
+    if not username or not password:
+        return {"error": "Invalid username or password"}, 401
+
     db = get_db()
     user = db.execute(
         "SELECT id, username, password_hash FROM users WHERE username = ?",
